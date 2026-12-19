@@ -115,7 +115,6 @@ async function startCamera() {
 startCamera();
 
 // 2. Whale Particle Generation
-const particleCount = 120000; 
 const geometry = new THREE.BufferGeometry();
 const positions = [];
 const colors = [];
@@ -252,32 +251,7 @@ for (let i = 0; i < 85000; i++) {
     addPoint(x, y, z, surfaceIntensity, 1.0, 0);
 }
 
-function radiusAtT(t) {
-    const connectionRadius = 10 * Math.sin(Math.PI * 0.7);
-    let r_body = 10 * Math.sin(Math.PI * t);
-    if (t < 0.3) r_body *= t * 3.3;
-    const th = Math.max(0, Math.min(1, (t - 0.7) / 0.3));
-    let r_head = connectionRadius * Math.pow(Math.cos(th * Math.PI * 0.5), 0.35);
-    if (t > 0.98) r_head *= (1 - (t - 0.98) * 40);
-    const sRaw = (t - BLEND_START) / (BLEND_END - BLEND_START);
-    const s = Math.max(0, Math.min(1, sRaw));
-    const smoothS = s * s * (3 - 2 * s);
-    return r_body * (1 - smoothS) + r_head * smoothS;
-}
-
-function exEyAtT(t) {
-    const sRaw = (t - BLEND_START) / (BLEND_END - BLEND_START);
-    const s = Math.max(0, Math.min(1, sRaw));
-    const smoothS = s * s * (3 - 2 * s);
-    const ex_body = 1.1;
-    const ey_body = 0.9;
-    const ex_head = 0.95;
-    const ey_head = 1.15;
-    const exBase = ex_body * (1 - smoothS) + ex_head * smoothS;
-    const eyBase = ey_body * (1 - smoothS) + ey_head * smoothS;
-    return [exBase, eyBase];
-}
-
+// 原此处有 radiusAtT()/exEyAtT() 两个从未调用的死函数（内容已内联在 body 生成循环里），已移除。
 // (dorsal fin removed per request)
 
 // (eyes removed per request)
@@ -329,74 +303,9 @@ for (let i = 0; i < finCount; i++) {
     addPoint(fx, fy, fz, mix, size, 1);
 }
 
-// --- Tail (Improved Geometry) ---
-const tailCount = 6000;
-for (let i = 0; i < tailCount; i++) {
-    // Tail starts at tailZ (-35)
-    // We need to model the caudal peduncle (thick base) and the flukes (wings)
-    
-    // 0 to 1 param for length of tail
-    const v = Math.random(); 
-    
-    // Tail length approx 15 units
-    const tailLen = 14;
-    const z = tailZ - (v * tailLen); 
-    
-    // Spread function
-    // At v=0 (base), width is small (peduncle)
-    // At v=1 (tip), width is wide
-    
-    const u = (Math.random() - 0.5) * 2; // -1 to 1
-    
-    // Width profile
-    // Base width matches body end approx radius 2-3
-    const baseW = 2.5;
-    const tipW = 24;
-    
-    // Interpolate width
-    // Power curve for natural spread
-    const spread = Math.pow(v, 0.6); 
-    const currentW = baseW * (1-v) + tipW * spread;
-    
-    let x = u * currentW;
-    
-    // Shape Cutout (Butterfly/Notch)
-    // Elliptical trailing edge?
-    // Let's use a shape function based on x and z
-    
-    // Normalized x (-1 to 1 relative to max width)
-    const nx = x / tipW;
-    
-    // Leading edge is relatively straight or slightly curved back
-    // Trailing edge is deeply notched
-    
-    // Check if point is inside fluke shape
-    // Simple logic: 
-    // If we map to a 2D plane (x, v)
-    // x range [-1, 1] * currentW
-    
-    // Let's model thickness
-    // Peduncle is thick, flukes are thin
-    const thickBase = 3.0;
-    const thickTip = 0.2;
-    const thickness = thickBase * (1-v) + thickTip * v;
-    
-    // Fluke specific shape masking
-    // If v > 0.2, we are in fluke territory
-    // Notch logic:
-    // Center (x=0) length is shorter than tips
-    
-    // Re-calculate z based on x for notch effect
-    // Tips are further back
-    const notch = Math.abs(nx) * 5; 
-    // But we are generating by z...
-    // Let's generate by parametric surface instead
-    
-    // RESTART Loop for parametric surface approach
-}
-
-// Clear arrays and use parametric approach for tail
-// We'll append to existing arrays
+// --- Tail (Parametric fluke surface) ---
+// 原此处有一段被废弃的尾部算法（6000 次空循环，只算不 addPoint），已移除。
+// 生效的是下面这段参数化尾鳍。
 const tailBaseZ = -35;
 
 for (let i = 0; i < 6000; i++) {
