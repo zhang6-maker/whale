@@ -44,13 +44,15 @@ composer.addPass(bloomPass);
 
 let handTarget = new THREE.Vector3(0, 0, 0);
 let hasHand = false;
+let snapNextFrame = false; // 手刚出现时：瞬时对齐朝向，不等 filteredHand 慢慢追
 let yawState = 0;
 let pitchState = 0;
 let filteredHand = new THREE.Vector3(0, 0, 0);
 let prevFilteredHand = new THREE.Vector3(0, 0, 0);
 let whaleVel = new THREE.Vector3(0, 0, 0);
 let orbitPhase = 0;
-const followCfg = { kp: 0.02, kd: 0.12, maxSpeed: 0.12, maxAccel: 0.006, deadband: 0.8, yawRate: 0.012, pitchRate: 0.010 };
+// 便携版调参：yawRate/pitchRate 提高，让鲸鱼转头更快跟上（原 0.012/0.010 太慢）
+const followCfg = { kp: 0.02, kd: 0.12, maxSpeed: 0.12, maxAccel: 0.006, deadband: 0.8, yawRate: 0.05, pitchRate: 0.04 };
 let notFacingTimer = 0;
 let lastTime = 0;
 const videoEl = document.getElementById('webcam');
@@ -68,6 +70,8 @@ hands.onResults(res => {
         const x = 25 - 80 * xn;
         const y = 20 - 40 * yn;
         handTarget.set(x, y, 0);
+        // 手从无到有的那一帧：标记瞬时对齐（鲸鱼立刻朝手转过去）
+        if (!hasHand) snapNextFrame = true;
         hasHand = true;
     } else {
         hasHand = false;
@@ -543,7 +547,8 @@ function animate() {
     geometry.attributes.position.needsUpdate = true;
     
     if (hasHand) {
-        filteredHand.lerp(handTarget, 0.04);
+        // 便携版调参：0.04→0.15，让手的移动更快传到鲸鱼
+        filteredHand.lerp(handTarget, 0.15);
     } else {
         filteredHand.lerp(new THREE.Vector3(0, 0, 0), 0.02);
     }
@@ -561,16 +566,25 @@ function animate() {
         if (vLen > followCfg.maxSpeed) whaleVel.multiplyScalar(followCfg.maxSpeed / vLen);
     }
     whale.position.add(whaleVel);
-    const lookVec = new THREE.Vector3().copy(filteredHand).sub(whale.position);
+    // 手刚出现：用最新的 handTarget 瞬时对齐朝向，鲸鱼立刻头朝手（用户）
+    const aimPoint = snapNextFrame ? handTarget : filteredHand;
+    if (snapNextFrame) snapNextFrame = false;
+    const lookVec = new THREE.Vector3().copy(aimPoint).sub(whale.position);
     const hz = Math.sqrt(lookVec.x * lookVec.x + lookVec.z * lookVec.z);
     const yawDesired = Math.atan2(lookVec.x, lookVec.z);
     const pitchDesired = Math.atan2(lookVec.y, hz);
-    let dyaw = Math.atan2(Math.sin(yawDesired - yawState), Math.cos(yawDesired - yawState));
-    let dpitch = Math.atan2(Math.sin(pitchDesired - pitchState), Math.cos(pitchDesired - pitchState));
-    if (Math.abs(dyaw) > followCfg.yawRate) dyaw = Math.sign(dyaw) * followCfg.yawRate;
-    if (Math.abs(dpitch) > followCfg.pitchRate) dpitch = Math.sign(dpitch) * followCfg.pitchRate;
-    yawState += dyaw;
-    pitchState += dpitch;
+    if (aimPoint === handTarget && hasHand) {
+        // 瞬时对齐：直接等于目标角，跳过限幅（只在手出现第一帧）
+        yawState = yawDesired;
+        pitchState = pitchDesired;
+    } else {
+        let dyaw = Math.atan2(Math.sin(yawDesired - yawState), Math.cos(yawDesired - yawState));
+        let dpitch = Math.atan2(Math.sin(pitchDesired - pitchState), Math.cos(pitchDesired - pitchState));
+        if (Math.abs(dyaw) > followCfg.yawRate) dyaw = Math.sign(dyaw) * followCfg.yawRate;
+        if (Math.abs(dpitch) > followCfg.pitchRate) dpitch = Math.sign(dpitch) * followCfg.pitchRate;
+        yawState += dyaw;
+        pitchState += dpitch;
+    }
     whale.quaternion.setFromEuler(new THREE.Euler(pitchState, yawState, 0, 'YXZ'));
     
     const forward = new THREE.Vector3(0, 0, 1).applyEuler(new THREE.Euler(pitchState, yawState, 0, 'YXZ')).normalize();
