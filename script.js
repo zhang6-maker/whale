@@ -1,8 +1,9 @@
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+// 便携版：three 及各 addons 由 index.html 以 UMD 脚本本地加载，挂在全局 THREE 下。
+// 原版是 ES module import；这里改为从全局取，兼容 file:// 双击打开（无 CORS）。
+const OrbitControls = THREE.OrbitControls;
+const EffectComposer = THREE.EffectComposer;
+const RenderPass = THREE.RenderPass;
+const UnrealBloomPass = THREE.UnrealBloomPass;
 
 // 1. Scene Setup
 const scene = new THREE.Scene();
@@ -53,7 +54,11 @@ const followCfg = { kp: 0.02, kd: 0.12, maxSpeed: 0.12, maxAccel: 0.006, deadban
 let notFacingTimer = 0;
 let lastTime = 0;
 const videoEl = document.getElementById('webcam');
-const hands = new window.Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+// 便携版：locateFile 返回内联 data URI，让 wasm/data/model 在 file:// 下也能加载（绕过 CORS）。
+// 若映射里没有（例如非 SIMD 回退），退回本地相对路径。
+const hands = new window.Hands({
+    locateFile: f => (window.__HANDS_ASSETS__ && window.__HANDS_ASSETS__[f]) || `vendor/hands/${f}`
+});
 hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.6 });
 hands.onResults(res => {
     if (res.multiHandLandmarks && res.multiHandLandmarks.length > 0) {
@@ -68,12 +73,46 @@ hands.onResults(res => {
         hasHand = false;
     }
 });
-navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } }).then(stream => {
-    videoEl.srcObject = stream;
-    videoEl.play();
-    const cam = new window.Camera(videoEl, { onFrame: async () => { await hands.send({ image: videoEl }); }, width: 960, height: 540 });
-    cam.start();
-}).catch(() => {});
+// 自己控制采集循环：绕开 MediaPipe Camera 类内部 play()/load() 竞争导致的 AbortError
+async function startCamera() {
+    try {
+        videoEl.muted = true;
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 540 } },
+            audio: false
+        });
+        videoEl.srcObject = stream;
+        // play() 偶发被 load 打断抛 AbortError，这种可恢复，吞掉即可
+        try {
+            await videoEl.play();
+        } catch (e) {
+            if (e && e.name === 'AbortError') {
+                console.warn('play 被 load 打断（可忽略）');
+            } else {
+                throw e;
+            }
+        }
+        console.log('摄像头已接通:', videoEl.videoWidth + 'x' + videoEl.videoHeight);
+        let busy = false;
+        const loop = async () => {
+            if (!busy && videoEl.readyState >= 2) {
+                busy = true;
+                try {
+                    await hands.send({ image: videoEl });
+                } catch (e) {
+                    console.error('手势识别帧失败:', e && e.message);
+                } finally {
+                    busy = false;
+                }
+            }
+            requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+    } catch (err) {
+        console.error('摄像头启动失败:', err && err.name, err && err.message);
+    }
+}
+startCamera();
 
 // 2. Whale Particle Generation
 const particleCount = 120000; 

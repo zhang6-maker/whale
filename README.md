@@ -1,80 +1,60 @@
-# Particle Blue Whale (Three.js + MediaPipe Hands)
+# 粒子蓝鲸 · Particle Blue Whale
 
-纯粒子蓝鲸的交互式数字艺术作品。通过 Three.js 在浏览器中用成千上万的发光粒子勾勒出蓝鲸的形态，并接入 MediaPipe Hands 识别手势，让鲸鱼以“宠物式”的方式缓慢、黏人地跟随你的手游动。整体采用柔和辉光、深海黑背景与自然的脊柱/尾鳍波动，使视觉观感空灵而富有生命力。
+基于 Three.js + MediaPipe Hands 的交互式数字艺术作品：用上万发光粒子勾勒蓝鲸形态，通过摄像头识别手势，让鲸鱼像宠物一样缓慢跟随你的手。
 
-## 功能亮点
-- 纯粒子鲸鱼：程序化生成鲸鱼身体、胸鳍与尾鳍的粒子外形，层次清晰
-- 柔和辉光：后期 UnrealBloomPass 强化发光粒子，营造梦幻质感
-- 手势互动：通过摄像头识别手部，鲸鱼以慢动作跟随并保持正面朝向
-- 自然游动：脊柱正弦波与尾部随速度增强摆动，呈现真实推进感
-- 保护隐私：视频仅在本地浏览器中使用，不上传任何数据
+## 直接运行（无需安装、无需联网）
 
-## 预览
-- 本地运行后，访问 `http://localhost:8000/`
-- 右下角摄像头预览已镜像、提高亮度对比度，便于手势识别
+**双击 `index.html` 即可**，Chrome 打开就能看到粒子蓝鲸。
 
-## 快速开始
-1. 安装依赖（使用 CDN，无需额外安装）
-2. 启动本地静态服务器，例如：
+- 拖动鼠标：旋转视角
+- 滚轮：缩放
+- 允许摄像头权限后：移动手掌，鲸鱼会跟随
 
-```bash
-python -m http.server 8000
-```
+所有依赖（Three.js、MediaPipe 的 wasm / 模型 / 图文件）都已打包在本目录内，**完全离线可用**，不依赖任何 CDN 或本地服务器。
 
-3. 打开浏览器访问 `http://localhost:8000/`，允许摄像头权限
-4. 将手放在摄像头画面中，缓慢移动，你会看到鲸鱼在深处以温柔的方式跟随你的手
+> 推荐 Chrome / Edge。首次打开需在浏览器弹出的提示中允许摄像头权限。
+> 若摄像头无画面，请先检查摄像头上的物理隐私滑块（HP 部分机型有遮挡片）。
 
-## 交互说明
-- 你向右移动手，鲸鱼会向左（对你来说是直觉正确的跟随）
-- 鲸鱼停留在你手的后方深处，始终面朝你的手与屏幕
-- 近距离时动作更克制，远距离时尾巴摆动更明显但不过度
-- 若鲸鱼头部连续超过 5 秒不面向屏幕，会自动缓慢回头朝向屏幕
+## 为什么能双击直接开
+
+普通做法用 ES module + CDN，在 `file://` 协议下会被 CORS 拦截（`origin 'null'`）。本项目做了两处适配：
+
+1. Three.js 从 ESM 换成 **r128 的 UMD 版本**，各 addon（OrbitControls / EffectComposer / UnrealBloomPass 等）以普通 `<script>` 标签加载，挂在全局 `THREE` 下，`script.js` 相应改为读取全局对象。
+2. MediaPipe 的 wasm / `.data` / `.binarypb` / `.tflite` 等二进制资源全部 **base64 内联为 data URI**（见 `vendor/hands/hands-assets.js`），由 `locateFile()` 返回。Chrome 允许 `data:` 协议的 `fetch` / XHR / script 加载，因此绕开了 CORS。
+
+核心动画逻辑（粒子生成、弹簧-阻尼跟随、转头限幅、尾部摆动、辉光后期）与原版完全一致，未作改动。
 
 ## 技术栈
-- Three.js（WebGL 渲染、粒子系统、控制）：`0.160.0`
-- 后期处理：EffectComposer + RenderPass + UnrealBloomPass
-- MediaPipe Hands：手部关键点识别（食指指尖）
-- 运行环境：现代浏览器（桌面端推荐）
 
-## 技术实现要点
-- 粒子系统：BufferGeometry + PointsMaterial + CanvasTexture 自定义粒子精灵，配合 AdditiveBlending 与透明度营造发光层次
-- 程序化几何：基于长度参数 t 的截面半径函数，头身在过渡区使用平滑混合，整体轮廓实现“上背近直线、腹部近半圆”的特征
-- 动画与交互：
-  - 弹簧-阻尼 PD 跟随（慢动作，限速/限加速度、死区防抖）
-  - 每帧角速度限幅的转头（yaw/pitch），避免猛拐与抖动
-  - 尾部随速度增强摆动（推进感），但整体幅度克制
-  - 5 秒不面向屏幕后自动对屏幕，保持可视交互
+- Three.js 0.128（UMD）：WebGL 渲染、粒子系统、后期处理 UnrealBloomPass
+- MediaPipe Hands 0.4.1675469240：手部关键点识别（食指指尖）
+- 纯前端，无构建步骤，无服务端
 
-## 配置参数（示例）
-- 跟随/转向（在 `script.js` 顶部 `followCfg` 可调）
-  - `kp`, `kd`：弹簧-阻尼系数
-  - `maxSpeed`, `maxAccel`：最大速度/加速度
-  - `deadband`：小范围不急于移动
-  - `yawRate`, `pitchRate`：每帧最大转向角
-- 后期辉光（UnrealBloomPass）
-  - `threshold`, `strength`, `radius`：根据显示器与喜好调整
-- 摄像头预览样式（`index.html` 中 `#webcam`）
-  - `brightness/contrast/saturate` 与 `transform: scaleX(-1)` 镜像
+## 项目结构
 
-## 文件结构
-- `index.html`：入口页，CDN 引入 Three.js 与 MediaPipe，摄像头预览
-- `script.js`：场景搭建、粒子生成、后期处理、动画与手势跟随逻辑
+```
+index.html                  入口页（本地脚本 + 内联资源）
+script.js                   主程序：场景 / 粒子 / 动画 / 手势跟随（已适配全局 THREE）
+vendor/three/               Three.js UMD 及 addons（本地）
+vendor/hands/hands.js       MediaPipe Hands 主脚本（本地）
+vendor/hands/hands-assets.js  wasm/模型/图文件 的 data URI 映射
+```
 
-## 运行与调试建议
-- 保证环境光线充足，背景干净（过暗会影响识别稳定性）
-- 若预览过暗，可微调 `index.html` 中 `#webcam` 的滤镜参数
-- 若动作偏快/偏慢，可微调 `followCfg` 的各项参数
-- 若尾巴过强/过弱，可微调脊柱波动的幅度系数
+## 交互与参数
 
-## 隐私说明
-本项目仅在本地浏览器中使用摄像头画面进行手势识别，不会上传或存储你的视频数据。你可以随时关闭摄像头权限。
+- 跟随/转向参数：`script.js` 顶部 `followCfg`（`kp`/`kd` 弹簧阻尼、`maxSpeed`/`maxAccel` 限速限加速、`deadband` 死区、`yawRate`/`pitchRate` 转头角速度）
+- 辉光参数：`UnrealBloomPass` 的 `threshold` / `strength` / `radius`
+- 摄像头预览样式：`index.html` 中 `#webcam` 的滤镜与镜像
 
-## 许可
-MIT License（如需更改可在仓库中添加 `LICENSE` 文件）
+## 可调节项
+
+- 手势复杂度：`script.js` 中 `hands.setOptions` 的 `modelComplexity`（1=full 更准更慢，0=lite 更快）
+- 性能：粒子数 `particleCount`（默认 120000），低配机器可下调
+
+## 隐私
+
+摄像头画面仅在本地浏览器中用于手势识别，不上传、不存储。可随时关闭摄像头权限。
 
 ---
 
-项目代码位置：
-- `index.html`
-- `script.js`
-
+适配说明：本项目为 `file://` 双击直开场景改造，依赖版本较原稿调整为 Three.js 0.128 UMD 以保证无构建、离线运行。动画逻辑与原稿一致。

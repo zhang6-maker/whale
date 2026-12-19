@@ -1,26 +1,40 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Particle Blue Whale</title>
+    <link rel="icon" href="data:,">
+    <title>Particle Blue Whale · 粒子蓝鲸</title>
     <style>
         body { margin: 0; overflow: hidden; background-color: #000; }
         canvas { display: block; }
+        #webcam { position: fixed; right: 10px; bottom: 10px; width: 220px; height: auto;
+                  opacity: .6; filter: brightness(1.6) contrast(1.25) saturate(1.1);
+                  transform: scaleX(-1); border-radius: 8px; pointer-events: none; }
+        #hint { position: fixed; left: 12px; top: 10px; color: #8bd6ff; font: 13px/1.5 system-ui, sans-serif;
+                opacity: .7; pointer-events: none; text-shadow: 0 1px 3px #000; }
     </style>
 </head>
 <body>
-    <video id="webcam" playsinline style="position:fixed;right:10px;bottom:10px;width:220px;height:auto;opacity:0.6;filter:brightness(1.6) contrast(1.25) saturate(1.1);transform:scaleX(-1);border-radius:8px;pointer-events:none;"></video>
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js",
-                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-            }
-        }
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
-    <script type="module" src="./script.js"></script>
+    <video id="webcam" playsinline></video>
+    <div id="hint">粒子蓝鲸 · 移动手掌引导它 · 拖动旋转 / 滚轮缩放</div>
+
+    <!-- three.js r128 UMD 版：普通 script，file:// 下无 CORS 问题（按依赖顺序加载） -->
+    <script src="vendor/three/three.min.js"></script>
+    <script src="vendor/three/shaders/CopyShader.js"></script>
+    <script src="vendor/three/shaders/LuminosityHighPassShader.js"></script>
+    <script src="vendor/three/postprocessing/EffectComposer.js"></script>
+    <script src="vendor/three/postprocessing/RenderPass.js"></script>
+    <script src="vendor/three/postprocessing/ShaderPass.js"></script>
+    <script src="vendor/three/postprocessing/MaskPass.js"></script>
+    <script src="vendor/three/postprocessing/UnrealBloomPass.js"></script>
+    <script src="vendor/three/controls/OrbitControls.js"></script>
+
+    <!-- MediaPipe Hands：资源内联为 data URI，file:// 双击下无 CORS -->
+    <script src="vendor/hands/hands-assets.js"></script>
+    <script src="vendor/hands/hands.js"></script>
+
+    <!-- 主程序：已改为读取全局 THREE，不再用 import -->
+    <script src="script.js"></script>
 </body>
 </html>
